@@ -1,0 +1,10 @@
+window.STEP_CONFIG = {
+  // From the Google Form's "Get pre-filled link"
+  formId: "1FAIpQLSd5SJloKdbxqGMuRUwpH5Wi7eVKhRYfBq2hk1_9-79XyNMI9Q",
+  entryName: "entry.225706395",
+  entryGuess: "entry.724511173",
+  // Responses Sheet -> File -> Share -> Publish to web -> Form Responses 1 -> CSV
+  sheetCsvUrl: "",
+  walkers: ["Jordan", "Liv"],
+  event: "Orr Fellowship Finalist Day"
+};

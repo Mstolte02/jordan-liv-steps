@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Step Count Reveal</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1f1a3d;--ink:#fff;--pink:#ff5f8f;--sun:#ffcf3d;--mint:#3ed3b0;--soft:#b9b2e0}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:18px/1.5 Fredoka,system-ui,sans-serif;display:flex;justify-content:center}
+main{width:min(760px,94vw);padding:40px 0 60px;text-align:center}
+h1{font-size:clamp(32px,7vw,56px);line-height:1.05;margin:0 0 10px}
+.soft{color:var(--soft)}
+.setup{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:26px 0}
+input{font:inherit;font-size:28px;font-weight:700;text-align:center;width:min(280px,90vw);padding:12px;border-radius:16px;border:3px solid var(--sun);background:transparent;color:var(--ink)}
+button{font:inherit;font-size:22px;font-weight:700;padding:12px 26px;border-radius:16px;border:0;background:var(--pink);color:#fff;cursor:pointer}
+.actual{font-size:clamp(60px,16vw,130px);font-weight:700;color:var(--sun);line-height:1;margin:10px 0 30px}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;margin-bottom:34px}
+.p{border-radius:20px 20px 6px 6px;padding:16px 8px;color:var(--bg)}
+.p .who{font-weight:700;font-size:clamp(16px,3.4vw,24px);overflow-wrap:anywhere}
+.p .g{font-size:clamp(14px,3vw,20px)}
+.p .m{font-size:42px;line-height:1}
+.p1{background:var(--sun);min-height:230px;order:2}.p2{background:#d9d6ef;min-height:180px;order:1}.p3{background:#f3a46b;min-height:150px;order:3}
+table{width:100%;border-collapse:collapse;text-align:left}
+td,th{padding:10px 8px;border-bottom:1px solid #3a3466}
+th{color:var(--soft);font-weight:400;font-size:15px}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hide{display:none}
+.pop{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>The Big Step Reveal</h1>
+  <p class="soft" id="status">Loading guesses…</p>
+  <div class="setup" id="setup">
+    <input id="actual" inputmode="numeric" placeholder="Actual total" aria-label="Actual combined steps">
+    <button id="go">Reveal 🥁</button>
+  </div>
+  <section id="results" class="hide">
+    <div class="soft">They actually took</div>
+    <div class="actual pop" id="actualOut"></div>
+    <div class="podium" id="podium"></div>
+    <table><thead><tr><th>#</th><th>Name</th><th class="n">Guess</th><th class="n">Off by</th></tr></thead><tbody id="rows"></tbody></table>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script>
+{
+  const C = window.STEP_CONFIG;
+  const $ = id => document.getElementById(id);
+  const fmt = n => Number(n).toLocaleString('en-US');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let guesses = [];
+
+  async function load() {
+    try {
+      const data = await StepData.guesses();
+      if (!data) return $('status').textContent = 'Add sheetCsvUrl to config.js to load guesses.';
+      guesses = data;
+      $('status').textContent = `${data.length} guesses for ${C.walkers.join(' & ')}`;
+    } catch (e) { $('status').textContent = 'Could not load guesses. Check the published sheet link.'; }
+  }
+  load();
+
+  $('actual').addEventListener('input', e => {
+    const d = e.target.value.replace(/\D/g, '').slice(0, 6);
+    e.target.value = d ? fmt(d) : '';
+  });
+
+  $('go').addEventListener('click', async () => {
+    const actual = parseInt($('actual').value.replace(/\D/g, ''), 10);
+    if (!actual) return;
+    await load();
+    const ranked = guesses
+      .map(g => ({ ...g, off: Math.abs(g.guess - actual) }))
+      .sort((a, b) => a.off - b.off || a.order - b.order);
+    $('actualOut').textContent = fmt(actual);
+    const medals = ['🥇', '🥈', '🥉'];
+    $('podium').innerHTML = ranked.slice(0, 3).map((g, i) =>
+      `<div class="p p${i + 1}"><div class="m">${medals[i]}</div><div class="who">${esc(g.name)}</div><div class="g">${fmt(g.guess)}</div><div class="g">off by ${fmt(g.off)}</div></div>`).join('');
+    $('rows').innerHTML = ranked.map((g, i) =>
+      `<tr><td>${i + 1}</td><td>${esc(g.name)}</td><td class="n">${fmt(g.guess)}</td><td class="n">${fmt(g.off)}</td></tr>`).join('');
+    $('setup').classList.add('hide');
+    $('results').classList.remove('hide');
+  });
+}
+</script>
+</body>
+</html>

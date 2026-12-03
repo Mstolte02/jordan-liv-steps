@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guess the Steps</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4efff;--ink:#1f1a3d;--pink:#ff5f8f;--sun:#ffcf3d;--mint:#3ed3b0;--card:#fff;--soft:#6b6491}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.5 Fredoka,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;overflow-x:hidden}
+.trail{width:100%;height:90px;position:relative;margin-top:8px}
+.trail svg{position:absolute;width:34px;height:34px;opacity:0;animation:step 4.8s infinite}
+@keyframes step{0%{opacity:0;transform:scale(.6)}8%{opacity:1;transform:scale(1)}60%{opacity:1}80%,100%{opacity:0}}
+main{width:min(460px,92vw);padding-bottom:40px}
+.eyebrow{display:inline-block;background:var(--sun);border-radius:99px;padding:4px 14px;font-weight:600;font-size:14px}
+h1{font-size:clamp(34px,9vw,48px);line-height:1.05;margin:14px 0 8px;font-weight:700}
+h1 span{color:var(--pink)}
+.sub{color:var(--soft);margin:0 0 22px}
+.card{background:var(--card);border-radius:28px;padding:24px;box-shadow:0 10px 0 var(--ink);border:3px solid var(--ink)}
+label{display:block;font-weight:600;margin:0 0 6px}
+input{width:100%;font:inherit;font-size:20px;padding:14px 16px;border:3px solid var(--ink);border-radius:16px;margin-bottom:18px;background:#fff;color:var(--ink)}
+input:focus{outline:4px solid var(--sun);outline-offset:1px}
+.big{font-size:30px;font-weight:700;text-align:center;letter-spacing:.02em}
+button{width:100%;font:inherit;font-size:21px;font-weight:700;padding:16px;border-radius:18px;border:3px solid var(--ink);background:var(--pink);color:#fff;cursor:pointer;box-shadow:0 6px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+button:active{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
+button:disabled{opacity:.6;cursor:wait}
+.err{color:#c8213f;font-weight:600;min-height:1.5em;margin:10px 0 0;text-align:center}
+.done{text-align:center}
+.done .num{font-size:52px;font-weight:700;color:var(--pink);line-height:1.1;margin:6px 0}
+.badge{font-size:54px}
+.count{text-align:center;margin-top:22px;color:var(--soft)}
+.count b{color:var(--ink);font-size:22px}
+.again{background:none;border:0;box-shadow:none;color:var(--soft);font-size:15px;text-decoration:underline;padding:8px;margin-top:8px}
+.hide{display:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.trail svg{opacity:1}}
+</style>
+</head>
+<body>
+<div class="trail" id="trail" aria-hidden="true"></div>
+<main>
+  <span class="eyebrow" id="event">Finalist Day</span>
+  <h1>How many steps will <span id="names">they</span> take today?</h1>
+  <p class="sub">Guess their <b>combined</b> step count for the whole day. Closest guess wins.</p>
+
+  <form class="card" id="form" novalidate>
+    <label for="name">Your name</label>
+    <input id="name" maxlength="40" autocomplete="name" placeholder="First & last" required>
+    <label for="guess">Your guess (total steps)</label>
+    <input id="guess" class="big" inputmode="numeric" placeholder="25,000" required>
+    <button id="go" type="submit">Lock it in 👟</button>
+    <p class="err" id="err" role="alert"></p>
+  </form>
+
+  <div class="card done hide" id="done">
+    <div class="badge">🎉</div>
+    <div>You're in, <b id="dName"></b>! Your guess:</div>
+    <div class="num" id="dNum"></div>
+    <div style="color:var(--soft)">Winner gets announced at the end of the day.</div>
+    <button class="again" id="again" type="button">Not you? Submit another guess</button>
+  </div>
+
+  <p class="count" id="count"></p>
+</main>
+
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script>
+{
+  const C = window.STEP_CONFIG;
+  const $ = id => document.getElementById(id);
+  const fmt = n => Number(n).toLocaleString('en-US');
+
+  $('event').textContent = C.event;
+  $('names').textContent = C.walkers.join(' & ');
+
+  // footprint trail
+  const foot = '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="15" rx="5" ry="7" fill="#ff5f8f"/><circle cx="8" cy="5" r="1.8" fill="#ff5f8f"/><circle cx="11.5" cy="3.6" r="1.9" fill="#ff5f8f"/><circle cx="15" cy="4.6" r="1.7" fill="#ff5f8f"/><circle cx="17.4" cy="7" r="1.4" fill="#ff5f8f"/></svg>';
+  const trail = $('trail');
+  for (let i = 0; i < 9; i++) {
+    trail.insertAdjacentHTML('beforeend', foot);
+    const s = trail.lastElementChild;
+    s.style.left = (6 + i * 10.5) + '%';
+    s.style.top = (i % 2 ? 46 : 14) + 'px';
+    s.style.transform = `rotate(${i % 2 ? 100 : 80}deg)`;
+    s.style.animationDelay = (i * 0.32) + 's';
+  }
+
+  const guessEl = $('guess');
+  guessEl.addEventListener('input', () => {
+    const d = guessEl.value.replace(/\D/g, '').slice(0, 6);
+    guessEl.value = d ? fmt(d) : '';
+  });
+
+  function showDone(name, guess) {
+    $('dName').textContent = name;
+    $('dNum').textContent = fmt(guess);
+    $('form').classList.add('hide');
+    $('done').classList.remove('hide');
+  }
+
+  try {
+    const saved = JSON.parse(localStorage.getItem('stepGuess') || 'null');
+    if (saved) showDone(saved.name, saved.guess);
+  } catch (e) {}
+
+  $('again').addEventListener('click', () => {
+    try { localStorage.removeItem('stepGuess'); } catch (e) {}
+    $('done').classList.add('hide');
+    $('form').classList.remove('hide');
+    $('name').value = ''; guessEl.value = '';
+    $('name').focus();
+  });
+
+  async function refreshCount() {
+    let list = null;
+    try { list = await StepData.guesses(); } catch (e) {}
+    if (!list) return;
+    const count = list.length;
+    $('count').innerHTML = `<b>${count}</b> ${count === 1 ? 'guess' : 'guesses'} in so far`;
+  }
+  refreshCount();
+  setInterval(refreshCount, 15000);
+
+  $('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = $('name').value.trim();
+    const guess = parseInt(guessEl.value.replace(/\D/g, ''), 10);
+    $('err').textContent = '';
+    if (!name) return $('err').textContent = 'Add your name so we know who won!';
+    if (!guess || guess < 100 || guess > 500000) return $('err').textContent = 'Pick a number between 100 and 500,000.';
+    $('go').disabled = true; $('go').textContent = 'Saving…';
+    let failed = false;
+    try { await StepData.submit(name, guess); } catch (e) { failed = true; }
+    $('go').disabled = false; $('go').textContent = 'Lock it in 👟';
+    if (failed) return $('err').textContent = 'The connection dropped. Try again!';
+    try { localStorage.setItem('stepGuess', JSON.stringify({ name, guess })); } catch (e) {}
+    showDone(name, guess);
+    refreshCount();
+  });
+}
+</script>
+</body>
+</html>
