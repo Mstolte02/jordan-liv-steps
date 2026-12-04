@@ -33,6 +33,19 @@ button:disabled{opacity:.6;cursor:wait}
 .count{text-align:center;margin-top:22px;color:var(--soft)}
 .count b{color:var(--ink);font-size:22px}
 .again{background:none;border:0;box-shadow:none;color:var(--soft);font-size:15px;text-decoration:underline;padding:8px;margin-top:8px}
+.tabs{display:flex;gap:6px;background:#fff;border:3px solid var(--ink);border-radius:99px;padding:5px;margin:14px 0 4px}
+.tabs button{flex:1;font-size:16px;padding:9px 6px;border:0;border-radius:99px;box-shadow:none;background:none;color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+.tabs button:active{transform:none}
+.nowcard{text-align:center}
+.now{font-size:clamp(48px,14vw,72px);font-weight:700;color:var(--pink);line-height:1.05}
+ol{list-style:none;margin:0;padding:0}
+ol li{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;margin-bottom:8px;background:#fff;border:3px solid var(--ink)}
+ol li:nth-child(1){background:var(--sun)}ol li:nth-child(2){background:#dfe7f2}ol li:nth-child(3){background:#ffd2c2}
+.r{font-weight:700;font-size:22px;text-align:center}
+.who{font-weight:600;overflow-wrap:anywhere}
+.g{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.g small{display:block;color:var(--soft);font-size:13px}
 .hide{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.trail svg{opacity:1}}
 </style>
@@ -41,6 +54,24 @@ button:disabled{opacity:.6;cursor:wait}
 <div class="trail" id="trail" aria-hidden="true"></div>
 <main>
   <span class="eyebrow" id="event">Finalist Day</span>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tGuess" aria-selected="true">👟 Make a guess</button>
+    <button type="button" role="tab" id="tBoard" aria-selected="false">🏆 Live tracker</button>
+  </div>
+
+  <section id="vBoard" class="hide">
+    <h1>Live <span>step</span> tracker</h1>
+    <div class="card nowcard" style="margin-bottom:26px">
+      <div style="color:var(--soft)"><span id="names2">They</span> have taken</div>
+      <div class="now" id="now">…</div>
+      <div style="color:var(--soft)" id="nowSub">steps so far</div>
+    </div>
+    <h2 style="margin:0 0 4px">Top 10 closest guesses</h2>
+    <p class="sub" id="note" style="margin:0 0 14px">Based on the count so far. It updates on its own.</p>
+    <ol id="board"></ol>
+  </section>
+
+  <section id="vGuess">
   <h1>How many steps will <span id="names">they</span> take today?</h1>
   <p class="sub">Guess their <b>combined</b> step count for the whole day. Closest guess wins.</p>
 
@@ -58,11 +89,11 @@ button:disabled{opacity:.6;cursor:wait}
     <div>You're in, <b id="dName"></b>! Your guess:</div>
     <div class="num" id="dNum"></div>
     <div style="color:var(--soft)">Winner gets announced at the end of the day.</div>
-    <a href="tracker.html" style="display:block;margin-top:14px;font-weight:600;color:var(--ink)">See the live leaderboard →</a>
     <button class="again" id="again" type="button">Not you? Submit another guess</button>
   </div>
 
   <p class="count" id="count"></p>
+  </section>
   <p class="count" style="font-size:14px"><img src="orr-emblem.svg" alt="Orr Fellowship emblem" style="height:56px;display:block;margin:0 auto 6px">Orr Fellowship · Indianapolis</p>
 </main>
 
@@ -76,6 +107,44 @@ button:disabled{opacity:.6;cursor:wait}
 
   $('event').textContent = C.event;
   $('names').textContent = C.walkers.join(' & ');
+  $('names2').textContent = C.walkers.join(' & ');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function show(board) {
+    $('vBoard').classList.toggle('hide', !board);
+    $('vGuess').classList.toggle('hide', board);
+    $('tBoard').setAttribute('aria-selected', board);
+    $('tGuess').setAttribute('aria-selected', !board);
+    history.replaceState(null, '', board ? '#tracker' : location.pathname);
+    if (board) refreshBoard();
+  }
+  $('tGuess').addEventListener('click', () => show(false));
+  $('tBoard').addEventListener('click', () => show(true));
+
+  const when = t => { const d = new Date(t); return isNaN(d) ? t : 'guessed ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); };
+  async function stepsNow() {
+    if (!C.stepsCsvUrl) return null;
+    const res = await fetch(C.stepsCsvUrl + '&t=' + Date.now());
+    if (!res.ok) return null;
+    const n = parseInt((await res.text()).replace(/\D/g, ''), 10);
+    return n > 0 ? n : null;
+  }
+
+  async function refreshBoard() {
+    let list = [], now = null;
+    try { [list, now] = await Promise.all([StepData.guesses().then(l => l || []), stepsNow()]); } catch (e) { return; }
+    $('now').textContent = now ? fmt(now) : '0';
+    $('nowSub').textContent = now ? 'steps so far' : 'The first count is coming soon';
+    const ranked = list.map(g => ({ ...g, off: Math.abs(g.guess - (now || 0)) }))
+      .sort((a, b) => a.off - b.off || a.order - b.order).slice(0, 10);
+    $('note').textContent = list.length
+      ? `${list.length} ${list.length === 1 ? 'guess' : 'guesses'} in. Based on the count so far. It updates on its own.`
+      : 'No guesses yet.';
+    $('board').innerHTML = ranked.map((g, i) =>
+      `<li><span class="r">${['🥇','🥈','🥉'][i] || i + 1}</span><span class="who">${esc(g.name)}${g.time ? `<small style="display:block;color:var(--soft);font-weight:400;font-size:13px">${esc(when(g.time))}</small>` : ""}</span><span class="g">${fmt(g.guess)}<small>off by ${fmt(g.off)}</small></span></li>`).join('');
+  }
+  setInterval(() => { if (!$('vBoard').classList.contains('hide')) refreshBoard(); }, 30000);
+  if (location.hash === '#tracker') show(true);
 
   // footprint trail
   const foot = '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="15" rx="5" ry="7" fill="#ea3217"/><circle cx="8" cy="5" r="1.8" fill="#ea3217"/><circle cx="11.5" cy="3.6" r="1.9" fill="#ea3217"/><circle cx="15" cy="4.6" r="1.7" fill="#ea3217"/><circle cx="17.4" cy="7" r="1.4" fill="#ea3217"/></svg>';

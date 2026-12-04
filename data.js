@@ -36,7 +36,7 @@ window.StepData = (() => {
     const res = await fetch(C.sheetCsvUrl + (C.sheetCsvUrl.includes('?') ? '&' : '?') + 't=' + Date.now());
     if (!res.ok) throw new Error('Could not load the sheet');
     return parseCsv(await res.text()).slice(1)
-      .map((r, i) => ({ order: i, name: (r[1] || '').trim(), guess: parseInt(String(r[2] || '').replace(/\D/g, ''), 10) }))
+      .map((r, i) => ({ order: i, time: (r[0] || '').trim(), name: (r[1] || '').trim(), guess: parseInt(String(r[2] || '').replace(/\D/g, ''), 10) }))
       .filter(g => g.name && g.guess);
   }
 
