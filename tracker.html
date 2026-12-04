@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Step Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef4fb;--ink:#020f32;--pink:#ea3217;--sun:#ffc845;--mint:#62aee2;--card:#fff;--soft:#4f6683}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.5 Fredoka,system-ui,sans-serif;display:flex;justify-content:center}
+main{width:min(520px,92vw);padding:28px 0 40px;text-align:center}
+.eyebrow{display:inline-block;background:var(--ink);color:#fff;border-radius:99px;padding:4px 14px;font-weight:600;font-size:14px}
+h1{font-size:clamp(32px,8vw,44px);line-height:1.05;margin:14px 0 6px}
+h1 span{color:var(--pink)}
+.card{background:var(--card);border-radius:28px;padding:20px;box-shadow:0 10px 0 var(--ink);border:3px solid var(--ink);margin:18px 0 26px}
+.now{font-size:clamp(48px,14vw,72px);font-weight:700;color:var(--pink);line-height:1.05}
+.soft{color:var(--soft)}
+ol{list-style:none;margin:0;padding:0;text-align:left}
+li{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;margin-bottom:8px;background:#fff;border:3px solid var(--ink)}
+li:nth-child(1){background:var(--sun)}li:nth-child(2){background:#dfe7f2}li:nth-child(3){background:#ffd2c2}
+.r{font-weight:700;font-size:22px;text-align:center}
+.who{font-weight:600;overflow-wrap:anywhere}
+.g{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.g small{display:block;color:var(--soft);font-size:13px}
+.foot{margin-top:24px;font-size:14px;color:var(--soft)}
+.foot img{height:56px;display:block;margin:0 auto 6px}
+a{color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+  <span class="eyebrow" id="event">Finalist Day</span>
+  <h1>Live <span>Step</span> Tracker</h1>
+  <div class="card">
+    <div class="soft"><span id="names">They</span> have taken</div>
+    <div class="now" id="now">…</div>
+    <div class="soft" id="sub">steps so far</div>
+  </div>
+  <h2 style="margin:0 0 4px">Top 10 closest guesses</h2>
+  <p class="soft" id="note" style="margin:0 0 14px">Based on the count so far. It updates on its own.</p>
+  <ol id="board"></ol>
+  <p class="foot"><img src="orr-emblem.svg" alt="Orr Fellowship emblem">Orr Fellowship · Indianapolis<br><a href="./">Make your guess</a></p>
+</main>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script>
+{
+  const C = window.STEP_CONFIG;
+  const $ = id => document.getElementById(id);
+  const fmt = n => Number(n).toLocaleString('en-US');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  $('event').textContent = C.event;
+  $('names').textContent = C.walkers.join(' & ');
+
+  async function stepsNow() {
+    if (!C.stepsCsvUrl) return null;
+    const res = await fetch(C.stepsCsvUrl + '&t=' + Date.now());
+    if (!res.ok) return null;
+    const n = parseInt((await res.text()).replace(/\D/g, ''), 10);
+    return n > 0 ? n : null;
+  }
+
+  async function refresh() {
+    let list = [], now = null;
+    try { [list, now] = await Promise.all([StepData.guesses().then(l => l || []), stepsNow()]); } catch (e) { return; }
+    $('now').textContent = now ? fmt(now) : '0';
+    $('sub').textContent = now ? 'steps so far' : 'The first count is coming soon';
+    const base = now || 0;
+    const ranked = list.map(g => ({ ...g, off: Math.abs(g.guess - base) }))
+      .sort((a, b) => a.off - b.off || a.order - b.order).slice(0, 10);
+    $('note').textContent = list.length
+      ? `${list.length} ${list.length === 1 ? 'guess' : 'guesses'} in. Based on the count so far. It updates on its own.`
+      : 'No guesses yet.';
+    $('board').innerHTML = ranked.map((g, i) =>
+      `<li><span class="r">${['🥇','🥈','🥉'][i] || i + 1}</span><span class="who">${esc(g.name)}</span><span class="g">${fmt(g.guess)}<small>off by ${fmt(g.off)}</small></span></li>`).join('');
+  }
+  refresh();
+  setInterval(refresh, 30000);
+}
+</script>
+</body>
+</html>

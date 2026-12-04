@@ -4,7 +4,9 @@ window.STEP_CONFIG = {
   entryName: "entry.225706395",
   entryGuess: "entry.724511173",
   // Responses Sheet -> File -> Share -> Publish to web -> Form Responses 1 -> CSV
-  sheetCsvUrl: "https://docs.google.com/spreadsheets/d/120hgbuKXYMw8bFzSJAczVMrboIpZiwpbgPV-atrZmEU/gviz/tq?tqx=out:csv",
+  sheetCsvUrl: "https://docs.google.com/spreadsheets/d/120hgbuKXYMw8bFzSJAczVMrboIpZiwpbgPV-atrZmEU/gviz/tq?tqx=out:csv&sheet=Form%20Responses%201",
+  // A tab named "Steps" with the current combined count in cell A1
+  stepsCsvUrl: "https://docs.google.com/spreadsheets/d/120hgbuKXYMw8bFzSJAczVMrboIpZiwpbgPV-atrZmEU/gviz/tq?tqx=out:csv&sheet=Steps&range=A1&headers=0",
   walkers: ["Jordan", "Liv"],
   event: "Orr Fellowship Finalist Day"
 };
