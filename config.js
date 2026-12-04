@@ -4,7 +4,7 @@ window.STEP_CONFIG = {
   entryName: "entry.225706395",
   entryGuess: "entry.724511173",
   // Responses Sheet -> File -> Share -> Publish to web -> Form Responses 1 -> CSV
-  sheetCsvUrl: "",
+  sheetCsvUrl: "https://docs.google.com/spreadsheets/d/120hgbuKXYMw8bFzSJAczVMrboIpZiwpbgPV-atrZmEU/gviz/tq?tqx=out:csv",
   walkers: ["Jordan", "Liv"],
   event: "Orr Fellowship Finalist Day"
 };
